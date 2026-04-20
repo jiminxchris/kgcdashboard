@@ -2,17 +2,35 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-# 1. 페이지 기본 설정 (가장 위에 위치해야 함)
+# 1. 페이지 기본 설정
 st.set_page_config(page_title="KGC 브랜드전략실 - 3월 4주차 대시보드", layout="wide")
 
-# 2. 커스텀 CSS (정관장 고유 색상 및 스타일 미세 조정)
+# --- [데이터 로드 섹션] ---
+# 구글 시트 주소 설정 (본인의 시트 ID와 gid 번호를 아래에 입력하세요)
+# 시트 URL 끝의 /edit... 부분을 /export?format=csv&gid=... 로 수정해야 합니다.
+
+# 예시 주소 (실제 본인의 시트 주소로 교체 필요)
+KPI_URL = "https://docs.google.com/spreadsheets/d/1eDRHR3Jfd0P7hwmZy1d_Ncdb-AXhGhwe62lFaNKjF8s/export?format=csv&gid=0"
+REGION_URL = "https://docs.google.com/spreadsheets/d/1eDRHR3Jfd0P7hwmZy1d_Ncdb-AXhGhwe62lFaNKjF8s/export?format=csv&gid=1330935199"
+AGE_URL = "https://docs.google.com/spreadsheets/d/1eDRHR3Jfd0P7hwmZy1d_Ncdb-AXhGhwe62lFaNKjF8s/export?format=csv&gid=547463562"
+
+@st.cache_data(ttl=600)  # 10분간 캐시 유지 (성능 최적화)
+def load_data(url):
+    return pd.read_csv(url)
+
+try:
+    df_kpi = load_data(KPI_URL)
+    df_region = load_data(REGION_URL)
+    df_age = load_data(AGE_URL)
+except Exception as e:
+    st.error("⚠️ 데이터를 불러올 수 없습니다. 구글 시트 공유 설정과 URL을 확인해주세요.")
+    st.stop()
+# -----------------------
+
+# 2. 커스텀 CSS
 st.markdown("""
     <style>
-    .reportview-container .main .block-container{ max-width: 1200px; }
-    .kpi-title { font-size: 14px; color: #64748b; }
     .kpi-value { font-size: 28px; font-weight: bold; color: #A6192E; }
-    .kpi-value-dark { font-size: 28px; font-weight: bold; color: #1e293b; }
-    .kpi-value-blue { font-size: 28px; font-weight: bold; color: #2563eb; }
     </style>
 """, unsafe_allow_html=True)
 
@@ -22,36 +40,33 @@ with col_header1:
     st.title("📈 에브리타임 밸런스 마케팅 대시보드")
     st.markdown("**2026년 3월 4주차 | 리뉴얼 제품 판매 현황 분석**")
 with col_header2:
-    st.write("") # 간격 맞추기
+    st.write("") 
     st.info("👤 **팀장: 인선미** (Brand Strategy)")
 
 st.markdown("---")
 
-# 4. KPI 카드 영역 (4개의 컬럼)
-kpi1, kpi2, kpi3, kpi4 = st.columns(4)
+# 4. KPI 카드 영역 (구글 시트 데이터 기반)
+# 시트 구성: label, value, delta 컬럼이 있다고 가정
+kpi_cols = st.columns(len(df_kpi))
 
-with kpi1:
-    st.metric(label="수도권 판매량", value="+15.0%", delta="전주 대비 강세")
-with kpi2:
-    # 델타(변화량) 색상을 비활성화하여 HTML과 유사한 회색 텍스트 효과
-    st.metric(label="핵심 타겟층(2030)", value="45.0%", delta="사회초년생 구매 비중", delta_color="off")
-with kpi3:
-    st.metric(label="스포츠 키워드 언급", value="+30%", delta="등산/테니스 중심 급증")
-with kpi4:
-    st.metric(label="긍정 리뷰 비율", value="82.4%", delta="패키지/맛 만족도 상승", delta_color="off")
+for i, col in enumerate(kpi_cols):
+    # delta_color는 2번째(index 1), 4번째(index 3) 카드일 때 off 처리 (기존 로직 유지)
+    d_color = "off" if i in [1, 3] else "normal"
+    col.metric(
+        label=df_kpi.iloc[i]['label'], 
+        value=df_kpi.iloc[i]['value'], 
+        delta=df_kpi.iloc[i]['delta'],
+        delta_color=d_color
+    )
 
 st.markdown("<br>", unsafe_allow_html=True)
 
-# 5. 차트 영역 (2개의 컬럼)
+# 5. 차트 영역
 chart_col1, chart_col2 = st.columns(2)
 
 with chart_col1:
     st.subheader("지역별 판매 성장률 (%)")
-    df_region = pd.DataFrame({
-        "지역": ['수도권 (편의점)', '지방 (대형마트)'],
-        "성장률": [15, -2]
-    })
-    # 막대 그래프 (Plotly)
+    # 시트 구성: 지역, 성장률 컬럼
     fig_region = px.bar(
         df_region, x="지역", y="성장률", text="성장률", 
         color="지역", color_discrete_sequence=['#A6192E', '#94a3b8']
@@ -61,11 +76,7 @@ with chart_col1:
 
 with chart_col2:
     st.subheader("소비자 연령대 분포")
-    df_age = pd.DataFrame({
-        "연령대": ['2030 사회초년생', '4050 부모세대', '기타'],
-        "비중": [45, 35, 20]
-    })
-    # 도넛 차트 (Plotly)
+    # 시트 구성: 연령대, 비중 컬럼
     fig_age = px.pie(
         df_age, values="비중", names="연령대", hole=0.5,
         color_discrete_sequence=['#A6192E', '#C5A059', '#cbd5e1']
@@ -75,7 +86,7 @@ with chart_col2:
 
 st.markdown("<br>", unsafe_allow_html=True)
 
-# 6. 피드백, 인사이트 및 사이드바 영역
+# 6. 피드백 및 인사이트
 bottom_col1, bottom_col2 = st.columns([2, 1])
 
 with bottom_col1:
@@ -97,12 +108,8 @@ with bottom_col1:
 
 with bottom_col2:
     st.subheader("🔥 트렌드 키워드")
-    # 마크다운을 활용한 태그 스타일링
-    st.markdown("""
-    `#사회초년생` `#테니스` `#오운완` `#선물추천` `#등산` `#에너지부스터`
-    """)
+    st.markdown("`#사회초년생` `#테니스` `#오운완` `#선물추천` `#등산` `#에너지부스터`")
     
     st.markdown("<br>", unsafe_allow_html=True)
-    
     st.markdown("##### 📌 Today's Summary")
     st.caption("2030 라이프스타일 깊숙이 침투하는 것이 이번 리뉴얼의 핵심입니다. 단순 건강기능식품을 넘어 패션과 스포츠의 영역으로 확장합시다.")
