@@ -13,7 +13,7 @@ KPI_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&
 REGION_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&gid=1330935199"
 AGE_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&gid=547463562"
 
-@st.cache_data(ttl=300)  # 5분간 캐시 유지
+@st.cache_data(ttl=60)  # 1분간 캐시 유지
 def load_data(url):
     return pd.read_csv(url)
 
